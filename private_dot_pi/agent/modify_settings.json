@@ -23,8 +23,8 @@
 {{-   $s = fromJson .chezmoi.stdin -}}
 {{- end -}}
 
-{{- $s = setValueAtPath "defaultProvider"      "anthropic"        $s -}}
-{{- $s = setValueAtPath "defaultModel"         "claude-opus-5-5"  $s -}}
+{{- $s = setValueAtPath "defaultProvider"      "openai-codex"     $s -}}
+{{- $s = setValueAtPath "defaultModel"         "gpt-6.2-astra"    $s -}}
 {{- $s = setValueAtPath "defaultThinkingLevel" "medium"           $s -}}
 
 {{- $s = setValueAtPath "theme" "tokyonight-storm" $s -}}
