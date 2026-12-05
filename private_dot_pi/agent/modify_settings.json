@@ -50,7 +50,7 @@
 {{- $s = setValueAtPath "prompts"    (list "prompts")    $s -}}
 {{- $s = setValueAtPath "themes"     (list "themes")     $s -}}
 
-{{- $s = setValueAtPath "packages" (list) $s -}}
+{{- $s = setValueAtPath "packages" (list "npm:pi-next-prompt@0.1.5") $s -}}
 
 {{- /* The old file's "//" comment keys were only documentation; drop them. */ -}}
 {{- $s = unset $s "//" -}}
