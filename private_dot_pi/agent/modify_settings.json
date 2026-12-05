@@ -24,7 +24,7 @@
 {{- end -}}
 
 {{- $s = setValueAtPath "defaultProvider"      "openai-codex"     $s -}}
-{{- $s = setValueAtPath "defaultModel"         "gpt-6.2-astra"    $s -}}
+{{- $s = setValueAtPath "defaultModel"         "gpt-6.2-sol"      $s -}}
 {{- $s = setValueAtPath "defaultThinkingLevel" "medium"           $s -}}
 
 {{- $s = setValueAtPath "theme" "tokyonight-storm" $s -}}
