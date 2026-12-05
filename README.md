@@ -1,148 +1,92 @@
-# dotfiles
+# Netbook dotfiles
 
-My personal dotfiles, managed by [chezmoi](https://www.chezmoi.io/). Works on
-**macOS** and **Ubuntu/Debian Linux**.
+This branch sets up a 32-bit Alpine Linux 3.24 netbook to manage and connect
+to DigitalOcean droplets with `fleeting`. Development stays on the droplet.
 
-## What's in here
+## Install the dotfiles
 
-- **Shell** — zsh with a modular `~/.config/zsh/config/*.zsh` setup
-  ([starship](https://starship.rs/) prompt, [zoxide](https://github.com/ajeetdsouza/zoxide)
-  for `j`-style jumping, a big set of git aliases).
-- **Editor** — [Neovim](https://neovim.io/) with `lazy.nvim` + LSP configs
-  under `dot_config/exact_nvim/`.
-- **Terminal** — [WezTerm](https://wezfurlong.org/wezterm/) (`dot_config/wezterm/`).
-- **Multiplexer** — herdr agent workspace (`dot_config/herdr/`). tmux is
-  still installed, without a custom config, for occasional use.
-- **Runtimes** — [mise](https://mise.jdx.dev/) manages Node, Python, Bun, etc.
-  Tools are declared in `dot_config/mise/config.toml`.
-- **AI coding agent** — [Pi](https://pi.dev) global config under
-  `private_dot_pi/agent/` (settings, custom skills/extensions/prompts/themes).
-  Installed automatically via mise's node.
-- **Agent skills** — [dotagents](https://github.com/getsentry/dotagents)
-  installs third-party skills declared in `dot_agents/agents.toml` into
-  `~/.agents/skills/` (read natively by Pi).
-- **macOS extras** — [Aerospace](https://github.com/nikitabobko/AeroSpace)
-  (tiling WM), [SketchyBar](https://github.com/FelixKratz/SketchyBar) (status
-  bar), [JankyBorders](https://github.com/FelixKratz/JankyBorders).
+Make sure that the Alpine 3.24 `community` repository is enabled in
+`/etc/apk/repositories`. It provides `github-cli` (the `gh` command).
 
-## Install on a fresh machine
+With chezmoi already installed, run these commands as your regular user:
 
 ```sh
-# Install chezmoi to ~/.local/bin, pull this repo, and apply it — all in one shot.
-sh -c "$(curl -fsLS get.chezmoi.io)" -- -b $HOME/.local/bin init --apply $GITHUB_USERNAME
+chezmoi init --branch netbook https://github.com/strayduy/dotfiles.git
+chezmoi apply --dry-run --verbose
+chezmoi apply
 ```
 
-Replace `$GITHUB_USERNAME` with your GitHub username (or pass it literally —
-the variable is just a placeholder).
+The installer uses `doas` or `sudo` to install the packages. If the netbook
+has neither tool, the installer prints a command to run as root. After you
+install the packages as root, run `chezmoi apply` again as your regular user.
 
-Once chezmoi finishes, point the local source repo at your own remote:
+Open a new login shell after applying. The managed hook in
+`~/.profile` loads `~/.config/netbook/profile.sh` without replacing the
+rest of your profile. The hook adds `~/.local/bin` to `PATH` and loads
+the DigitalOcean token only when you run `fleeting` through the shell.
+
+## Build fleeting
+
+Clone or update `selfhosted-scripts` on the netbook. From the checkout, run:
 
 ```sh
-chezmoi cd
-git remote set-url origin $GIT_REMOTE_URL
+cd client/digitalocean/fleeting
+CARGO_PROFILE_RELEASE_LTO=false cargo build --release --locked -j 1
+install -Dm755 target/release/fleeting "$HOME/.local/bin/fleeting"
+fleeting --help
 ```
 
-Replace `$GIT_REMOTE_URL` with the actual remote URL, e.g.
-`git@github.com:yourname/dotfiles.git`.
+The build runs one job at a time to limit memory use. If it fails because the
+netbook lacks memory, try a 32-bit Alpine environment on a faster machine.
+Copy the resulting binary to the netbook and test it there.
 
-Open a new shell when everything finishes so the updated `PATH` is picked up.
+## Set up access
 
-chezmoi will:
+1. Generate a netbook-specific SSH login key. Add its public key to
+   DigitalOcean. For an existing droplet or a snapshot that does not install
+   the new key for your login user, authorize the public key for that user
+   before relying on the netbook.
+2. Run `fleeting init`. Use the DigitalOcean name for the netbook's login key
+   and set the SSH user, port, and identity path to match the droplet.
+   Set the tag and snapshot prefix to match your sandbox resources.
+3. Create a dedicated DigitalOcean token. Give it only the permissions
+   that `fleeting` needs: read images and SSH keys, list and manage
+   droplets, and run and read droplet actions for power and snapshots.
+4. Set up a separate GitHub key. Run `gh auth login`, then
+   `fleeting setup-github`. If the command reports a missing scope, run
+   `gh auth refresh -h github.com -s admin:public_key` and retry.
 
-1. Run `run_once_before_10-install-packages.sh` — installs system packages
-   via Homebrew (macOS) or apt + upstream installers (Ubuntu/Debian).
-2. Render every `dot_*` / `exact_*` source path into `$HOME`.
-3. Run `run_once_after_20-install-mise-tools.sh` — `mise install` to set up
-   the language runtimes declared in `dot_config/mise/config.toml`.
-4. Run `run_once_after_30-install-pi.sh` — `npm install -g` the
-   [Pi coding agent](https://pi.dev) using the mise-managed node.
-5. Run `run_once_after_40-set-default-shell.sh` — switch the login shell to zsh.
-6. Run `run_onchange_after_50-dotagents-install.sh` — install the dotagents
-   CLI and the skills in `~/.agents/agents.toml`.
-
-## Day-to-day
+Create the token file with private permissions before adding the token:
 
 ```sh
-chezmoi diff             # show pending changes vs. ~
-chezmoi apply            # apply changes
-chezmoi apply -v -n      # dry-run with verbose output
-chezmoi edit ~/.zshrc    # edit a managed file (opens the source)
-chezmoi cd               # cd into the source repo
+mkdir -p "$HOME/.config/fleeting"
+(umask 077; touch "$HOME/.config/fleeting/token.env")
+chmod 600 "$HOME/.config/fleeting/token.env"
 ```
 
-## Adding a language runtime
-
-Edit `dot_config/mise/config.toml`:
-
-```toml
-[tools]
-node   = "lts"
-python = "latest"
-bun    = "latest"
-rust   = "latest"   # ← add it here
-```
-
-Then `chezmoi apply` (and bump the `mise-config-revision:` comment in
-`run_once_after_20-install-mise-tools.sh.tmpl` if you want the bootstrap
-script to re-run automatically), or just `mise install` directly.
-
-## Adding a system package
-
-Append to the relevant array in
-`run_once_before_10-install-packages.sh.tmpl`:
-
-- `BREW_FORMULAE` / `BREW_CASKS` for macOS
-- `APT_PACKAGES` for Ubuntu/Debian (or add an upstream installer block below
-  for tools not packaged on Ubuntu LTS)
-
-Then `chezmoi apply` — chezmoi notices the script changed and re-runs it.
-
-## Customizing the Pi coding agent
-
-Pi's global config lives at `~/.pi/agent/`, managed here as
-`private_dot_pi/agent/`:
-
-- Edit `private_dot_pi/agent/modify_settings.json` for model defaults, theme,
-  retry/compaction, etc. It only sets the keys it lists and leaves keys Pi
-  writes itself (e.g. `lastChangelogVersion`) alone. See `docs/settings.md` in the
-  `@earendil-works/pi-coding-agent` npm package for the full schema.
-- Drop custom extensions / skills / prompt templates / themes into the
-  matching subdirectory — `settings.json` already references them by name.
-- Project-scoped overrides go in `<project>/.pi/settings.json` and belong in
-  *that project's* repo, not this one.
-- Credentials (`~/.pi/agent/auth.json`) and conversation history
-  (`~/.pi/agent/sessions/`) are intentionally not tracked.
-
-To upgrade Pi, bump the `pi-revision:` comment in
-`run_once_after_30-install-pi.sh.tmpl` and run `chezmoi apply`.
-
-## Managing agent skills
-
-Edit `dot_agents/agents.toml` and `chezmoi apply`; the dotagents script
-re-runs automatically when that file changes.
-
-```toml
-[[skills]]
-name = "find-bugs"
-source = "getsentry/skills"          # or "owner/repo@<sha>" to pin
-# path = "skills/..."               # needed for repos that ship a Claude plugin
-```
-
-Or use the CLI and copy the result back:
+Open `~/.config/fleeting/token.env` in an editor and add this line with your token:
 
 ```sh
-dotagents add getsentry/skills find-bugs
-chezmoi re-add ~/.agents/agents.toml
+export DIGITALOCEAN_ACCESS_TOKEN='your-token-here'
 ```
 
-To refresh unpinned skills, run `dotagents install` (or bump
-`dotagents-revision:` in the script).
+Keep this file and both SSH private keys out of Git and chezmoi. The token
+file is plain text. Do not type the export command at the shell prompt,
+where it can end up in shell history.
 
-## Layout
+## Test the workflow
 
-See [`AGENTS.md`](./AGENTS.md) for the full directory map, chezmoi naming
-conventions, and contributor notes.
+1. Run `fleeting list-snapshots` and `fleeting list-droplets`. Try
+   `fleeting --dry-run create-droplet` before creating a disposable droplet.
+   A dry run does not test write permissions.
+2. Connect with `fleeting connect-droplet`. On the droplet, run
+   `ssh -T git@github.com` and look for the successful authentication message.
+   Use an SSH remote such as `git@github.com:OWNER/REPO.git` for
+   `git fetch` and a push to a test branch.
+3. Take a snapshot and check that it appears before destroying the test
+   droplet. Push or save any work first. Destroying a droplet deletes its
+   disk, and the test snapshot remains until you remove it separately.
 
-## License
-
-Personal config — use as inspiration, no warranty.
+Only the separate GitHub key is forwarded. The droplet can use that key
+while you are connected. Only forward it to droplets you trust, and use
+`--no-forward-agent` when you do not need GitHub access.

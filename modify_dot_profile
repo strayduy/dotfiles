@@ -1,0 +1,8 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $hook := `[ ! -r "$HOME/.config/netbook/profile.sh" ] || . "$HOME/.config/netbook/profile.sh"` -}}
+{{- $current := .chezmoi.stdin -}}
+{{- $current -}}
+{{- if not (has $hook (splitList "\n" $current)) -}}
+{{- if and $current (not (hasSuffix "\n" $current)) }}{{ "\n" }}{{ end -}}
+{{- printf "%s\n" $hook -}}
+{{- end -}}
