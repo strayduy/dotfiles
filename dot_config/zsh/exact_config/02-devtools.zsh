@@ -2,6 +2,11 @@
 # some of these (e.g. atuin) are installed via mise and aren't on PATH until
 # mise is activated.
 
+# The Linux virtual console cannot render the Nerd Font prompt.
+# SSH passes TERM=linux through when it allocates a terminal.
+if [[ $TERM == linux && -z ${STARSHIP_CONFIG:-} ]]; then
+    export STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship-console.toml"
+fi
 eval "$(starship init zsh)"
 
 eval "$(zoxide init zsh --cmd j)"
